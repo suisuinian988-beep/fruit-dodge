@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0c1410">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="刀下留果 3D：一款反套路的切水果网页游戏。扮演一颗水果，用冲刺躲开 AI 刀客越来越密的切割，看 AI 每十轮自主进化。">
+  <title>刀下留果 · 反套路切水果</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='34' r='27' fill='%23236B3B'/%3E%3Ccircle cx='32' cy='34' r='22' fill='%23C8F261'/%3E%3Ccircle cx='32' cy='34' r='17' fill='%23FF5D47'/%3E%3Ccircle cx='26' cy='32' r='3' fill='%230C1410'/%3E%3Ccircle cx='38' cy='32' r='3' fill='%230C1410'/%3E%3Cpath d='M27 40q5 4 10 0' fill='none' stroke='%230C1410' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" data-state="menu">
+    <canvas id="world3d" aria-hidden="true"></canvas>
+    <canvas id="game" aria-label="游戏区域：电脑移动鼠标、手机按住拖动来控制水果；空格、鼠标右键或冲刺按钮触发冲刺"></canvas>
+
+    <!-- 只在首页出现的顶部品牌栏 -->
+    <header class="site-head" aria-label="网站信息">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+        <span class="brand-name">刀下留果</span>
+        <span class="brand-sep" aria-hidden="true"></span>
+        <span class="brand-sub">反套路切水果</span>
+      </div>
+      <div class="head-right">
+        <span class="demo-tag">DEMO 0.4 · 3D</span>
+        <button class="icon-btn js-sound" type="button" aria-label="关闭音效" title="音效开关">
+          <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z"/><path d="M15.2 9a4.3 4.3 0 0 1 0 6"/><path d="M18 6.4a7.8 7.8 0 0 1 0 11.2"/></svg>
+          <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 游戏内 HUD -->
+    <div id="hud" aria-label="游戏状态">
+      <div class="hud-left">
+        <div class="hearts" id="hearts" aria-label="剩余体力"></div>
+        <div class="combo" id="combo"><span class="combo-spark" aria-hidden="true">✦</span><span id="comboText">连闪待命</span></div>
+        <div class="perfect-meter" id="perfectMeter" aria-label="完美闪避连击 0 / 3">
+          <span class="perfect-label">完美闪避</span>
+          <span class="perfect-pips" id="perfectPips" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+      </div>
+      <div class="hud-center">
+        <div class="score-row"><span id="score">0000</span><span class="score-unit">分</span></div>
+        <div class="meta-row"><span id="timer">0.0s</span><i aria-hidden="true"></i><span id="phaseText">AI 热身中</span></div>
+        <div class="round-row" id="roundRow" aria-label="轮次与 AI 进化进度">
+          <span class="round-now">第 <b id="roundNow">0</b> 轮</span>
+          <span class="round-dots" id="roundPips" aria-hidden="true"></span>
+          <span class="round-evo" id="roundEvo">AI 进化 <b id="evoLeft">10</b></span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <button class="icon-btn js-sound" type="button" aria-label="关闭音效" title="音效开关">
+          <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z"/><path d="M15.2 9a4.3 4.3 0 0 1 0 6"/><path d="M18 6.4a7.8 7.8 0 0 1 0 11.2"/></svg>
+          <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.2l4.3 3.6V5.9L7.2 9.5H4Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+        </button>
+        <button class="icon-btn" id="pauseBtn" type="button" aria-label="暂停游戏" title="暂停">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="controlHint" role="status" aria-live="off">
+      <svg class="hint-mouse" viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 7v3.5"/></svg>
+      <svg class="hint-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.5V5.2a1.7 1.7 0 0 1 3.4 0v5.3"/><path d="M12.4 10V8.7a1.6 1.6 0 0 1 3.2 0v2"/><path d="M15.6 10.7V9.8a1.6 1.6 0 0 1 3.2 0v4.4c0 3.5-2.4 6.3-6.2 6.3h-1.1c-2.2 0-3.8-1-5.1-2.8l-2.3-3.5a1.7 1.7 0 0 1 2.8-1.9L9 14.2"/></svg>
+      <span id="hintText">移动鼠标，带瓜跑路</span>
+    </div>
+
+    <div id="phaseBanner" class="announce" aria-live="polite"></div>
+
+    <!-- 手机端冲刺按钮 -->
+    <button id="dashBtn" class="dash-btn" type="button" aria-label="冲刺闪避，无冷却" title="冲刺（无冷却）">
+      <span class="dash-icon" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path d="M18.5 3.5 7.5 18h7l-1.5 10.5L25 12.8h-7.2l.7-9.3Z"/></svg>
+      </span>
+      <span class="dash-copy"><b>冲刺</b><small>无冷却</small></span>
+      <span class="dash-key" aria-hidden="true">SPACE</span>
+    </button>
+
+    <!-- 开始界面 -->
+    <section id="startScreen" class="screen start-screen" aria-labelledby="heroTitle">
+      <div class="start-grid">
+        <div class="hero-top">
+          <div class="eyebrow"><span class="danger-dot" aria-hidden="true"></span>AI 追猎 · 3D 反套路切水果</div>
+          <h1 id="heroTitle">
+            <span class="title-line">刀下</span>
+            <span class="title-line accent">留果<span class="title-dot">。</span></span>
+          </h1>
+          <p class="lead">这一次，你不是握刀的人。</p>
+          <p class="desc">扮演一颗不想被切开的瓜，<br class="only-wide">冲刺躲开 AI 越来越密的预判，看它每十轮自主进化。</p>
+        </div>
+
+        <div class="hero-stage" aria-hidden="true">
+          <div class="stage-glow"></div>
+          <div class="orbit orbit-a"></div>
+          <div class="orbit orbit-b"></div>
+          <div class="orbit orbit-c"></div>
+          <div class="reticle-corners"><i></i><i></i><i></i><i></i></div>
+
+          <svg class="hero-melon" viewBox="0 0 360 360" role="img" aria-label="一颗紧张出汗的西瓜">
+            <defs>
+              <radialGradient id="rindGrad" cx="32%" cy="26%" r="82%">
+                <stop offset="0" stop-color="#45A35B"/><stop offset=".6" stop-color="#287B43"/><stop offset="1" stop-color="#15532E"/>
+              </radialGradient>
+              <radialGradient id="ringGrad" cx="34%" cy="26%" r="85%">
+                <stop offset="0" stop-color="#D5FA8B"/><stop offset=".6" stop-color="#A6E65B"/><stop offset="1" stop-color="#7BC73F"/>
+              </radialGradient>
+              <radialGradient id="fleshGrad" cx="34%" cy="26%" r="86%">
+                <stop offset="0" stop-color="#FF9684"/><stop offset=".55" stop-color="#FF655F"/><stop offset="1" stop-color="#EE4450"/>
+              </radialGradient>
+              <filter id="melonShadow" x="-30%" y="-30%" width="160%" height="170%">
+                <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#000" flood-opacity=".38"/>
+              </filter>
+            </defs>
+            <ellipse cx="180" cy="326" rx="94" ry="15" fill="#030806" opacity=".42"/>
+            <g filter="url(#melonShadow)">
+              <!-- 小叶子 -->
+              <g class="hero-leaf">
+                <path d="M180 76 C172 46 148 30 122 38 C136 48 143 64 158 76 Z" fill="#C8F261" stroke="#0C1410" stroke-width="7" stroke-linejoin="round"/>
+                <path d="M180 76 C185 44 207 26 236 32 C220 43 213 58 202 76 Z" fill="#9EDD4A" stroke="#0C1410" stroke-width="7" stroke-linejoin="round"/>
+                <path d="M142 48 C153 54 163 63 172 72 M216 46 C208 54 201 64 193 72" fill="none" stroke="#0C1410" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+                <rect x="174" y="58" width="13" height="36" rx="6.5" fill="#2F8C4A" stroke="#0C1410" stroke-width="6"/>
+              </g>
+              <!-- 瓜身 -->
+              <circle cx="180" cy="182" r="117" fill="url(#rindGrad)" stroke="#0C1410" stroke-width="8"/>
+              <circle cx="180" cy="182" r="103" fill="url(#ringGrad)" stroke="#0C1410" stroke-width="5"/>
+              <circle cx="180" cy="182" r="90" fill="url(#fleshGrad)" stroke="#0C1410" stroke-width="5"/>
+              <path d="M110 172 A76 76 0 0 1 166 106" fill="none" stroke="#FFF7EB" stroke-width="10" stroke-linecap="round" opacity=".28"/>
+              <!-- 瓜子 -->
+              <g fill="#0C1410">
+                <ellipse cx="111" cy="178" rx="5.5" ry="10" transform="rotate(-18 111 178)"/>
+                <ellipse cx="249" cy="186" rx="5.5" ry="10" transform="rotate(18 249 186)"/>
+                <ellipse cx="129" cy="128" rx="5" ry="8.5" transform="rotate(-42 129 128)"/>
+                <ellipse cx="235" cy="130" rx="5" ry="8.5" transform="rotate(38 235 130)"/>
+                <ellipse cx="118" cy="226" rx="4.5" ry="8" transform="rotate(-62 118 226)"/>
+                <ellipse cx="242" cy="226" rx="4.5" ry="8" transform="rotate(60 242 226)"/>
+              </g>
+              <!-- 眼睛 -->
+              <ellipse cx="147" cy="174" rx="21" ry="25" fill="#FFF8EA" stroke="#0C1410" stroke-width="6"/>
+              <ellipse cx="213" cy="174" rx="21" ry="25" fill="#FFF8EA" stroke="#0C1410" stroke-width="6"/>
+              <circle cx="152" cy="179" r="9.5" fill="#0C1410"/>
+              <circle cx="218" cy="179" r="9.5" fill="#0C1410"/>
+              <circle cx="149" cy="175" r="3.2" fill="#fff"/>
+              <circle cx="215" cy="175" r="3.2" fill="#fff"/>
+              <!-- 紧张的眉毛 -->
+              <path d="M124 144 L158 153 M236 144 L202 153" fill="none" stroke="#0C1410" stroke-width="7.5" stroke-linecap="round"/>
+              <!-- 腮红 -->
+              <ellipse cx="122" cy="203" rx="13" ry="6.5" fill="#FFD45A" opacity=".8"/>
+              <ellipse cx="238" cy="203" rx="13" ry="6.5" fill="#FFD45A" opacity=".8"/>
+              <!-- 嘴 -->
+              <path d="M167 212 Q180 225 193 212" fill="none" stroke="#0C1410" stroke-width="6.5" stroke-linecap="round"/>
+              <!-- 汗滴 -->
+              <g class="hero-sweat">
+                <path d="M274 102 C262 122 262 136 273 142 C284 136 286 122 274 102Z" fill="#8EF3EB" stroke="#0C1410" stroke-width="5" stroke-linejoin="round"/>
+                <path d="M268 126 q1 7 6 8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+              </g>
+            </g>
+          </svg>
+
+          <div class="hero-knife" aria-hidden="true">
+            <svg viewBox="0 0 320 150">
+              <defs>
+                <linearGradient id="bladeGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#DCE9E3"/><stop offset="1" stop-color="#93A9A0"/>
+                </linearGradient>
+              </defs>
+              <g transform="rotate(-10 160 75)">
+                <rect x="22" y="46" width="174" height="68" rx="13" fill="url(#bladeGrad)" stroke="#0C1410" stroke-width="8"/>
+                <path d="M38 61 H176 V74 H38Z" fill="#fff" opacity=".72"/>
+                <path d="M32 105 H186" stroke="#FF5D47" stroke-width="5" stroke-linecap="round"/>
+                <circle cx="48" cy="63" r="8" fill="#1A2C22" stroke="#0C1410" stroke-width="5"/>
+                <rect x="190" y="63" width="105" height="34" rx="15" fill="#FFC65A" stroke="#0C1410" stroke-width="8"/>
+                <path d="M208 70 V90 M251 70 V90" stroke="#0C1410" stroke-width="5" stroke-linecap="round" opacity=".5"/>
+                <circle cx="277" cy="80" r="4.5" fill="#0C1410"/>
+              </g>
+            </svg>
+          </div>
+
+          <div class="hero-chip chip-ai"><span class="pulse-dot" aria-hidden="true"></span>AI 已锁定？</div>
+          <div class="hero-chip chip-dodge">冲刺闪避！<b>+50</b></div>
+          <div class="hero-chip chip-health"><i class="mini-heart"></i><i class="mini-heart"></i><i class="mini-heart lost"></i></div>
+          <span class="speed-line sl-a"></span>
+          <span class="speed-line sl-b"></span>
+          <span class="speed-line sl-c"></span>
+          <span class="stage-caption">TARGET&nbsp;NO.001&nbsp;&nbsp;/&nbsp;&nbsp;一颗想活下去的瓜</span>
+        </div>
+
+        <div class="hero-bottom">
+          <div class="start-actions">
+            <button id="startBtn" class="btn btn-primary btn-xl" type="button">
+              <span>开始逃命</span><span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+            <button id="helpBtn" class="btn btn-ghost" type="button">怎么玩</button>
+          </div>
+          <div class="control-strip">
+            <div class="control-chip">
+              <span class="cc-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="5.5"/><path d="M12 7v3.5"/></svg></span>
+              <div><b>电脑</b><span>移动鼠标 · 空格/右键冲刺</span></div>
+            </div>
+            <div class="control-chip">
+              <span class="cc-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11.5V5.2a1.7 1.7 0 0 1 3.4 0v5.3"/><path d="M12.4 10V8.7a1.6 1.6 0 0 1 3.2 0v2"/><path d="M15.6 10.7V9.8a1.6 1.6 0 0 1 3.2 0v4.4c0 3.5-2.4 6.3-6.2 6.3h-1.1c-2.2 0-3.8-1-5.1-2.8l-2.3-3.5a1.7 1.7 0 0 1 2.8-1.9L9 14.2"/></svg></span>
+              <div><b>手机</b><span>按住拖动 · 点按冲刺</span></div>
+            </div>
+          </div>
+          <div class="best-chip" id="bestChip" hidden>
+            <span class="best-label">个人最佳</span>
+            <b id="bestScore">0</b>
+            <span class="best-dot">·</span>
+            <span id="bestTime">0.0s</span>
+            <span class="best-dot">·</span>
+            <span>最高连闪 <b id="bestCombo">0</b></span>
+          </div>
+        </div>
+      </div>
+
+      <footer class="start-foot">
+        <span>无需下载 · 支持电脑与手机 · 建议开启音效</span>
+        <span class="foot-mark">MOVE&nbsp;OR&nbsp;GET&nbsp;SLICED</span>
+      </footer>
+    </section>
+
+    <!-- 暂停界面 -->
+    <section id="pauseScreen" class="screen center-screen hidden" aria-labelledby="pauseTitle">
+      <div class="result-card pause-card">
+        <div class="mini-eyebrow">PAUSED · 喘口气</div>
+        <h2 id="pauseTitle">刀，先停一下。</h2>
+        <p class="card-desc">AI 刀客也在等你。准备好就继续跑路。</p>
+        <div class="card-actions">
+          <button id="resumeBtn" class="btn btn-primary btn-lg" type="button"><span>继续逃命</span><span class="btn-arrow" aria-hidden="true">→</span></button>
+          <button id="restartFromPauseBtn" class="btn btn-ghost btn-lg" type="button">重新开始</button>
+          <button id="homeFromPauseBtn" class="btn btn-text btn-lg" type="button">返回首页</button>
+        </div>
+        <div class="key-tip"><kbd>P</kbd> / <kbd>Esc</kbd> 继续</div>
+      </div>
+    </section>
+
+    <!-- AI 肉鸽进化选择（每 10 轮一次，AI 根据玩家表现自主选择） -->
+    <section id="evolveScreen" class="screen center-screen evolve-screen hidden" aria-labelledby="evolveTitle">
+      <div class="result-card evolve-card">
+        <div class="evo-head">
+          <div>
+            <div class="mini-eyebrow"><span class="evo-tag">AI 自主进化</span><span>ROGUE PROTOCOL · 第 <b id="evoIndex">01</b> 次</span></div>
+            <h2 id="evolveTitle">它，学会了你的走位。</h2>
+            <p class="card-desc" id="evolveSub">AI 刀客读取了你这十轮的表现，并为自己挑选了一条新词条。</p>
+          </div>
+          <div class="evo-signal" aria-hidden="true"><i></i><i></i><i></i><i></i><span>ADAPTING</span></div>
+        </div>
+        <div class="evo-profile" id="evoProfile"></div>
+        <div class="evo-options" id="evoOptions"></div>
+        <div class="evo-actions">
+          <button id="evolveContinueBtn" class="btn btn-primary btn-lg" type="button"><span>继续逃命</span><span class="btn-arrow" aria-hidden="true">→</span></button>
+          <span class="evo-note">词条永久生效 · 每 10 轮 AI 再进化一次</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 结算界面 -->
+    <section id="overScreen" class="screen center-screen hidden" aria-labelledby="overTitle">
+      <div class="result-card over-card">
+        <div class="result-head">
+          <div class="result-copy">
+            <div class="mini-eyebrow"><span class="rank-badge" id="rankBadge">S</span><span>本局评定 · <b id="rankTitle">不死之瓜</b></span></div>
+            <h2 id="overTitle">瓜，还是没躲过。</h2>
+            <p class="card-desc" id="overSub">AI 刀客记下了这一刀。下次换个走位再来。</p>
+          </div>
+          <div class="score-block">
+            <span class="score-label">本局得分</span>
+            <strong id="finalScore">0</strong>
+            <span class="new-best" id="newBest" hidden>新纪录！</span>
+          </div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat"><span>存活时间</span><b id="finalTime">0.0s</b></div>
+          <div class="stat"><span>成功闪避</span><b id="finalDodged">0<small> 刀</small></b></div>
+          <div class="stat"><span>最高连闪</span><b id="finalCombo">0<small> 连</small></b></div>
+        </div>
+        <div class="card-actions">
+          <button id="againBtn" class="btn btn-primary btn-lg" type="button"><span>再来一局</span><span class="btn-arrow" aria-hidden="true">→</span></button>
+          <button id="homeBtn" class="btn btn-ghost btn-lg" type="button">返回首页</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 玩法说明 -->
+    <div id="helpModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <div class="modal-backdrop" data-close-help></div>
+      <div class="help-card" role="document">
+        <div class="help-head">
+          <div class="mini-eyebrow">HOW TO SURVIVE</div>
+          <button id="helpCloseBtn" class="icon-btn help-close" type="button" aria-label="关闭玩法说明">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div class="help-scroll">
+          <h2 id="helpTitle">活命指南</h2>
+          <p class="card-desc">你是一颗瓜。AI 刀客每次出刀前都会给出预警，看懂它，然后跑。</p>
+
+          <div class="guide-steps">
+            <div class="guide-step"><span class="step-num red">1</span><div><b>看预警，再走位</b><p>红线是待落下的刀，红圈是待引爆的斩击。刀网比旧版密一倍，预警结束前离开危险范围。</p></div></div>
+            <div class="guide-step"><span class="step-num lime">2</span><div><b>连闪不断，得分翻倍</b><p>每躲过一刀都算一次连闪。连闪越高，得分倍率越高，最高 <b>×3</b>。被削中会断连闪并失去 1 点体力，体力归零就收工。初始 3 点体力，上限最高 10 点。</p></div></div>
+            <div class="guide-step"><span class="step-num mango">3</span><div><b>擦边而过，还有额外奖励</b><p>贴着危险边缘活下来会触发「好险！」加分。贪一点，但别太贪。</p></div></div>
+            <div class="guide-step"><span class="step-num lime">4</span><div><b>全屏缩圈？完美闪避！</b><p>红金圆圈从外向中央缩拢，<b>合拢到中心圆圈的瞬间</b>触发全屏终焉斩，只能靠冲刺无敌帧躲过。在合拢前最后 <b>0.2 秒</b>内冲刺算<b>完美闪避</b>：回复 1 点体力，并额外获得 <b>0.5 秒无敌</b>；连续 3 次完美闪避，体力上限永久 +1（本局最高 10 点）。</p></div></div>
+            <div class="guide-step"><span class="step-num red">5</span><div><b>小心，AI 会肉鸽进化</b><p>每 10 轮，AI 会读取你的承伤、闪避、擦边和冲刺习惯，从三项词条中<b>自主选择</b>一项永久强化。它会专门补你的短板。</p></div></div>
+          </div>
+
+          <div class="attack-list" aria-label="AI 招式图鉴">
+            <div class="attack-item"><i class="atk-mark slash"></i><div><b>直线斩</b><span>整条红线一起落下，提前横向离开。</span></div></div>
+            <div class="attack-item"><i class="atk-mark lock"></i><div><b>锁定斩</b><span>准星先追踪再锁死，变红后离开红圈。</span></div></div>
+            <div class="attack-item"><i class="atk-mark cross"></i><div><b>十字斩</b><span>两条线先后落下，别待在交叉点附近。</span></div></div>
+            <div class="attack-item"><i class="atk-mark knives"></i><div><b>飞刀阵</b><span>只瞄准预警时的位置，看到线就横移一步。</span></div></div>
+            <div class="attack-item"><i class="atk-mark spin"></i><div><b>旋刃风暴</b><span>两道光刃绕着中心旋转，顺着转向绕开它。</span></div></div>
+            <div class="attack-item"><i class="atk-mark nova"></i><div><b>全屏 · 终焉斩</b><span>外圈向中央圆圈缩拢；合拢瞬间爆发，用冲刺无敌帧穿过去。最后 0.2 秒内冲刺还能触发完美闪避，并额外获得 0.5 秒无敌。</span></div></div>
+          </div>
+
+          <div class="help-foot">
+            <span><b>电脑</b> 移动鼠标 · WASD / 方向键 · 空格或鼠标右键冲刺</span>
+            <span><b>手机</b> 按住拖动走位 · 点按「冲刺」无敌闪避</span>
+            <span><b>暂停</b> P / Esc</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="liveRegion" class="sr-only" aria-live="polite"></div>
+  </div>
+
+  <noscript>
+    <div class="noscript">这个游戏需要开启 JavaScript 才能逃命。</div>
+  </noscript>
+  <script src="vendor/three/three.min.js"></script>
+  <script src="world3d.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
